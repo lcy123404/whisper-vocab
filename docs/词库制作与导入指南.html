@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Whisper 词库制作与导入指南</title>
+  <style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">body{font:16px/1.75 system-ui,"Microsoft YaHei UI","PingFang SC",sans-serif;color:#253144;background:#f6f8fb;margin:0;padding:24px}
+main,body>header,body>section{max-width:1000px;margin:auto}
+body{max-width:1000px;margin:0 auto;background:white;padding:32px;box-sizing:border-box}
+h1{font-size:2em;margin:.4em 0;line-height:1.25;color:#15283b;border-bottom:1px solid #dde4ed;padding-bottom:.45em}
+h2{font-size:1.4em;border-bottom:1px solid #e3e9ef;margin-top:1.8em;color:#223f5c}
+h3{color:#37536d}
+p{margin:.7em 0} a{color:#0b63b1;overflow-wrap:anywhere} img{max-width:100%;height:auto;border-radius:8px}
+table{width:100%;border-collapse:collapse;overflow-wrap:anywhere;margin:1em 0} td,th{padding:10px 12px;border:1px solid #dee5ee;vertical-align:top} th{background:#eef4f8;color:#27465f} tr:nth-child(even){background:#f9fbfc}
+blockquote{margin:1em 0;padding:12px 16px;border-left:4px solid #2ca677;background:#effbf5;color:#254e3d} pre{background:#eff3f8;border:1px solid #dfe7ee;padding:16px;overflow:auto;border-radius:8px} code{font-family:"Cascadia Code",Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+hr{border:0;border-top:1px solid #dde4ed;margin:40px 0} .review-banner{background:#eef5ff;border:1px solid #bcd5ee;padding:16px 20px;border-radius:12px;margin:0 0 24px;color:#204464}.review-banner strong{font-size:1.12em;display:block}
+@media(max-width:600px){body{padding:16px}td,th{padding:6px}h1{font-size:1.7em}h2{font-size:1.3em}}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Whisper 词库制作与导入指南</h1>
+</header>
+<h1 id="whisper--词库制作与导入指南">Whisper · 词库制作与导入指南</h1>
+<p>适用于 1.4.0-rc.1 Windows x64 审阅版。</p>
+<h2 id="最推荐用-excel-制作-csv">最推荐：用 Excel 制作 CSV</h2>
+<ol type="1">
+<li>打开随包的 <a href="../examples/sample.csv">sample.csv</a>
+查看两条可导入样例。</li>
+<li>首行按照字段填写，之后每行一个单词。word
+是唯一必填项。尽量给每个词填中文释义、词性、音标及简短双语例句。</li>
+<li>Excel 中选择另存为 → CSV
+UTF-8（逗号分隔），不要仅修改文件后缀。</li>
+<li>在 Whisper
+的「学习」或「词库管理」使用「导入词库」，选择文件，核对预览、无效行与重复词条，命名后确认。点击「开始学习」才能激活新库。</li>
+</ol>
+<table>
+<thead>
+<tr class="header">
+<th>字段</th>
+<th>含义</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>word</td>
+<td>英文单词或短语</td>
+<td>cloud</td>
+</tr>
+<tr class="even">
+<td>meaning</td>
+<td>中文释义</td>
+<td>云</td>
+</tr>
+<tr class="odd">
+<td>pos</td>
+<td>词性</td>
+<td>n.</td>
+</tr>
+<tr class="even">
+<td>ukphone</td>
+<td>英式音标</td>
+<td>klaʊd</td>
+</tr>
+<tr class="odd">
+<td>usphone</td>
+<td>美式音标</td>
+<td>klaʊd</td>
+</tr>
+<tr class="even">
+<td>phrase</td>
+<td>常用短语，可用｜分隔中英</td>
+<td>a pink cloud｜一朵粉色的云</td>
+</tr>
+<tr class="odd">
+<td>example</td>
+<td>例句，可用｜分隔中英</td>
+<td>A pink cloud floated above our
+tent.｜一朵粉色的云飘过我们的帐篷。</td>
+</tr>
+</tbody>
+</table>
+<p>完整 CSV 示例：</p>
+<pre class="csv"><code>word,meaning,pos,ukphone,usphone,phrase,example
+cloud,云,n.,klaʊd,klaʊd,a pink cloud｜一朵粉色的云,A pink cloud floated above our tent.｜一朵粉色的云飘过我们的帐篷。</code></pre>
+<p>若某字段含英文逗号、双引号、换行，应使用标准 CSV
+引号转义（例如双引号写成两个双引号）。Excel 按 CSV 规则保存即可。</p>
+<h2 id="其他格式">其他格式</h2>
+<p><strong>TXT：</strong>
+每行一个词，适合只有单词列表的情况，缺少的释义和例句不会补齐。</p>
+<p><strong>TSV：</strong> 英文词与中文释义用制表符分隔；首行可使用 word
+与 meaning。</p>
+<p><strong>JSON：</strong> 使用 JSON 数组，例如：</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ot">[</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">{</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;cloud&quot;</span><span class="fu">,</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;trans&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;云&quot;</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;pos&quot;</span><span class="fu">:</span> <span class="st">&quot;n.&quot;</span><span class="fu">,</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;ukphone&quot;</span><span class="fu">:</span> <span class="st">&quot;klaʊd&quot;</span><span class="fu">,</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;usphone&quot;</span><span class="fu">:</span> <span class="st">&quot;klaʊd&quot;</span><span class="fu">,</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;phrase&quot;</span><span class="fu">:</span> <span class="st">&quot;a pink cloud｜一朵粉色的云&quot;</span><span class="fu">,</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;example&quot;</span><span class="fu">:</span> <span class="st">&quot;A pink cloud floated above our tent.｜一朵粉色的云飘过我们的帐篷。&quot;</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="ot">]</span></span></code></pre></div>
+<h2 id="容量质量与常见问题">容量、质量与常见问题</h2>
+<ul>
+<li>单个词库文件最多 32 MiB、约 60,000 条记录；词头最长 96
+个字符，需有英文字母，支持数字、空格、英文撇号、短横线和点号。同库重复词会过滤。超出长度或非法词头会列为无效。</li>
+<li>建议按知识水平或专业方向拆分词库。不需要重复放入同一个词；程序共享同词学习记忆。</li>
+<li>中文不显示、例句缺失：核对实际字段；软件不联网自动补齐内容。</li>
+<li>导入后词数为零：检查编码、CSV 列名、分隔符及空行。</li>
+<li>预览后还在学原库：点「开始学习」，仅预览不会切换。</li>
+</ul>
+<p>公开版只带少量原创示例。请从自己有权使用的教材、自制词表或明确允许使用的资源制作词库。不要把授权不明确的词表上传至公开仓库或转发给他人。</p>
+<p><a href="整体使用手册.html">返回整体使用手册</a></p>
+</body>
+</html>

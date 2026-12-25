@@ -43,3 +43,11 @@ licenses/*
 *.zip
 .env*
 !docs/imported.png
+!docs/使用手册.md
+!docs/导入指南.md
+!docs/整体使用手册.html
+!docs/词库制作与导入指南.html
+!docs/donate/
+docs/donate/*
+!docs/donate/wechat.png
+!docs/donate/alipay.jpg
