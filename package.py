@@ -5,10 +5,10 @@ def git(*args):
     return subprocess.check_output(['git',*args])
 if git('status','--porcelain'):
     raise SystemExit('Commit reviewed changes before packaging')
-tag='v1.4.0-rc.1-review.1'
+tag='v1.4.0-rc.1-review.2'
 if git('rev-parse','HEAD')!=git('rev-parse',tag+'^{commit}'):
     raise SystemExit('Check out the reviewed candidate tag')
-names=git('ls-tree','-r','--name-only','HEAD').decode().splitlines()
+names=git('ls-tree','-r','-z','--name-only','HEAD').decode('utf8').rstrip('\0').split('\0')
 dest=Path('dist');dest.mkdir(exist_ok=True)
 base='Whisper-Public-'+tag
 runtime=['README.md','TESTS.md','RELEASE.md','NOTICE.md','CHANGELOG.md','examples/sample.csv',
