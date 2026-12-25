@@ -51,3 +51,6 @@ licenses/*
 docs/donate/*
 !docs/donate/wechat.png
 !docs/donate/alipay.jpg
+
+!/词库模板.csv
+!/词库生成提示词.txt
