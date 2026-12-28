@@ -10,7 +10,7 @@ Whisper 是一款轻量的 Windows 桌面英语跟打与默写工具。平时常
 
 ## 1. 下载与首次使用
 
-当前为发布候选版，待正式发布后，请从 [GitHub Releases](https://github.com/lcy123404/whisper-vocab/releases) 下载 **Whisper-v1.5.0-rc.1-Windows-x64-Portable.zip**，不要下载用于开发的 Source code 压缩包。
+当前为公开发布候选版，请从 [GitHub Releases](https://github.com/lcy123404/whisper-vocab/releases) 下载 **Whisper-v1.5.0-rc.1-Windows-x64-Portable.zip**，不要下载用于开发的 Source code 压缩包。
 
 1. 将 ZIP **完整解压**到普通文件夹，不要在压缩包内直接运行。
 2. 如旧版正在运行，先在任务栏托盘右键 W 图标 → 退出 Whisper。
@@ -123,7 +123,7 @@ Whisper 是一款轻量的 Windows 桌面英语跟打与默写工具。平时常
 - [版本历史](CHANGELOG.md) · [发布说明](RELEASE.md) · [测试报告](TESTS.md)
 - 离线说明随压缩包提供：[整体使用手册](docs/整体使用手册.html) · [词库制作和导入指南](docs/词库制作与导入指南.html)
 - 开发者：C++17 / Win32 / GDI+。Windows x64 MinGW-w64 环境运行 ./build.ps1 -Test；Linux 交叉编译运行 bash build.sh，输出 dist/1.5/Whisper.exe。
-- 反馈请在正式发布后的 [GitHub Issues](https://github.com/lcy123404/whisper-vocab/issues) 写明 Windows 版本、软件版本、缩放比例和复现步骤，避免附上隐私资料。
+- 反馈请在 [GitHub Issues](https://github.com/lcy123404/whisper-vocab/issues) 写明 Windows 版本、软件版本、缩放比例和复现步骤，避免附上隐私资料。
 - 本候选版已做核心逻辑测试和交叉编译；Windows 实机启动、语音、输入法、热键竞争及多屏 DPI 仍需验证，不标记为稳定正式版。
 
 ## ☕ 自愿赞助
