@@ -43,7 +43,7 @@ void selectDeck(int idx){
 }
 void chooseChapter(){
     auto &b=engine.regular();
-    int count=int(engine.deck->words.size()),n=-1,chapters=(count+19)/20;
+    int count=int(engine.items().size()),n=-1,chapters=(count+19)/20;if(!count){MessageBoxW(panel,L"当前词库没有可练习的句子。",L"Whisper",MB_OK);return;}
     if(chapters>30){
         W s=num(b.chapter);
         if(!askText(L"选择章节",L"输入 1 到 "+num(chapters)+L" 的章节号，每章 20 词。输入 0 选全部。",s))return;
@@ -97,7 +97,8 @@ void templateFile(bool blank){
     int n=choose({L"Excel · UTF-8 CSV",L"Qwerty JSON"},-1);if(n<0)return;
     vector<Word> v;
     if(!blank){
-        v=demoDeck().words;
+        v.push_back({"maintain","meɪnˈteɪn","meɪnˈteɪn","vt.","维持；维护","maintain equipment｜维护设备","We maintain the pumps.｜我们负责维护水泵。"});
+        v.push_back({"book","bʊk","bʊk","n.","书","read a book｜读书","I left my book on the train.｜我把书落在火车上了。"});
     }else if(n)v.push_back({});
     exportWords(v,blank?L"Whisper-template":L"Whisper-example",n==1);
 }
@@ -127,6 +128,10 @@ void chooseNote(int k,const string&key,bool single){
 void exportNotebook(int k){
     vector<Word> data;for(auto &item:engine.state.notes[k])data.push_back(item.second.word);
     if(data.empty()){MessageBoxW(panel,L"词本暂无内容。",L"Whisper",MB_OK);return;}
+    if(any_of(data.begin(),data.end(),[](const Word&w){return w.sentence;})){
+        // JSON preserves target word, IPA and full sentence metadata.
+        exportWords(data,k?L"Whisper-errors":L"Whisper-words",true);return;
+    }
     int n=choose({L"Excel · UTF-8 CSV",L"Qwerty JSON"},-1);
     if(n>=0)exportWords(data,k?L"Whisper-errors":L"Whisper-words",n==1);
 }

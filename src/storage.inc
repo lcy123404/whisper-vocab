@@ -28,7 +28,7 @@ void load(){
     if(FAILED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA|CSIDL_FLAG_CREATE,nullptr,SHGFP_TYPE_CURRENT,buf)))
         throw runtime_error("profile");
     fs::path old=fs::path(buf)/L"WhisperPublic";
-    base=old/L"1.4";fs::create_directories(base/L"decks");
+    base=old/L"1.5";fs::create_directories(base/L"decks");
     auto hasState=[](const fs::path &dir){
         return fs::exists(dir/L"state.json")||fs::exists(dir/L"previous.json");
     };
@@ -37,13 +37,27 @@ void load(){
         for(auto name:{L"state.json",L"previous.json"}){
             try{
                 auto j=J::parse(readFile(base/name,256*1024*1024));
-                if(!j.is_object()||!j.contains("prefs")||j.value("schema",0)!=14)continue;
+                if(!j.is_object()||!j.contains("prefs")||j.value("schema",0)!=15)continue;
                 engine.state=j.get<State>();engine.state.validate(false);
                 backupRecovered=wstring(name)!=L"state.json";unreadable=false;break;
             }catch(...){}
         }
         if(unreadable)throw runtime_error("state");
     }else{
+        // Never migrate deck IDs, indices, memories, notes or counters into a new lexicon.
+        for(auto folder:{old/L"1.4"}){
+            if(!hasState(folder))continue;
+            J previous;
+            for(auto name:{L"state.json",L"previous.json"}){
+                try{
+                    auto j=J::parse(readFile(folder/name,256*1024*1024));
+                    engine.state=preferencesOnly(j);previous=move(j);migrated=true;break;
+                }catch(...){}
+            }
+            if(!migrated)continue;
+            // 1.5 intentionally does not copy old custom decks or progress.
+            break;
+        }
         migrated=true;
     }
     tick();
@@ -131,7 +145,7 @@ void importFile(int kind=-1,bool create=false){
     try{
         string raw;
         if(create){
-            FieldDialog edit{L"新建词库",L"每行输入一个英文单词，可用竖线添加中文释义。例如  lantern | 灯笼。也可粘贴两列表格。",L"",true};
+            FieldDialog edit{L"新建词库",L"每行输入一个英文单词，可用竖线添加中文释义。例如  maintain | 维持；维护。也可粘贴两列表格。",L"",true};
             if(DialogBoxParamW(mod,MAKEINTRESOURCEW(221),panel,editProc,LPARAM(&edit))!=IDOK||edit.value.empty())return;
             raw=utf8(edit.value);
         }else{
@@ -167,7 +181,7 @@ void importFile(int kind=-1,bool create=false){
             auto &book=engine.state.notes[kind];int idx=0;
             if(book.size()+info.words.size()>60000)throw runtime_error("limit");
             for(auto &w:info.words){
-                auto key=folded(w.name);book.emplace(key,Card{move(w),utf8(title),id,idx++,0,0,0,true,engine.now});
+                auto key=Engine::memoryKey(w);book.emplace(key,Card{move(w),utf8(title),id,idx++,0,0,0,true,engine.now});
             }
         }
         save();

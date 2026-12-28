@@ -21,7 +21,7 @@ GlyphFont &useFont(const W&name,float size){
 
 W deckLabel(){
     if(engine.state.drill)return engine.state.drill==1?L"生词本":L"错题本";
-    return engine.deck?wide(engine.deck->title):L"原创练习";
+    return engine.deck?wide(engine.deck->title):L"基础通用";
 }
 Layout layout(Graphics &g,const Word&w,const string &typed,const Preferences&c,float limit,
               float maxHeight=550,unsigned notice=0,bool preview=false,uint64_t page=0){
@@ -29,7 +29,7 @@ Layout layout(Graphics &g,const Word&w,const string &typed,const Preferences&c,f
     const auto &styles=c.styles;
     const float content=max(200.f,limit-32.f);
     auto measure=[&](Zone zone,const W&face,W text){
-        const auto&t=styles[zone];float size=float(t.size);
+        const auto&t=styles[zone];float size=float(t.size);if(zone==MainText&&w.sentence&&t.size==48)size=38.f;
         auto& font=useFont(face,size);auto &f=font.face;auto &fmt=font.format;
         Run run{{},face,0,max(f.GetHeight(&g)+2,size*1.31f+2),size,float(t.tracking),zone};
         auto &cache=font.widths;if(cache.size()>4096)cache.clear();
@@ -73,17 +73,35 @@ Layout layout(Graphics &g,const Word&w,const string &typed,const Preferences&c,f
     if(c.showIPA&&!w.phone(c.british).empty())phon=wide("/"+w.phone(c.british)+"/");
     if(c.showPos&&!w.pos.empty())phon+=(phon.empty()?W():L"   ")+wide(w.pos);
     auto ipa=measure(SoundText,ipaFont,phon);
-    auto def=measure(Definition,uiFont,c.showDef?wide(w.meaning):L"");
-    if(ipa.width&&def.width&&ipa.width+def.width+12<=content&&styles[SoundText].gap==styles[Definition].gap){
-        Line row;float top=styles[SoundText].gap,h=max(ipa.height,def.height);
-        float dy1=(h-ipa.height)/2,dy2=(h-def.height)/2;
-        row.add(move(ipa),0,top+dy1);row.add(move(def),12,top+dy2);body.push_back(move(row));
-    }else{block(ipa,body);block(def,body);}
-    block(measure(Context,uiFont,wide(contextLine(w,c))),body);
-    auto label=measure(Notice,uiFont,deckLabel()+L" · "+
-        (preview||!engine.available()||engine.limit||!engine.isReview()?L"新词":L"复习"));
+    auto def=measure(Definition,uiFont,(c.showDef||w.sentence)?wide(w.meaning):L"");
+    if(w.sentence){
+        // A: unobtrusive desktop lyrics. Sentence translation gets its own line.
+        block(def,body);
+        auto target=measure(SoundText,wide(c.font),wide(w.targetWord));
+        // Keep the most relevant first senses within a compact hint; full dictionary in word mode.
+        W gloss=wide(w.targetMeaning);
+        auto stop=gloss.find(L"  ·  ");if(stop!=W::npos)gloss.resize(stop);
+        if(gloss.size()>30){auto cut=gloss.find_last_of(L"；，",28);gloss.resize(cut!=W::npos&&cut>4?cut:27);gloss+=L"…";}
+        auto meaning=measure(Definition,uiFont,c.showDef?gloss:L"");
+        float total=target.width+ipa.width+meaning.width+40;
+        if(total<=content){
+            Line row;if(target.width)row.add(move(target),0,styles[SoundText].gap);
+            if(ipa.width)row.add(move(ipa),row.pieces.empty()?0:20,styles[SoundText].gap);
+            if(meaning.width)row.add(move(meaning),row.pieces.empty()?0:20,styles[Definition].gap);
+            if(!row.pieces.empty())body.push_back(move(row));
+        }else{block(target,body);block(ipa,body);block(meaning,body);}
+    }else{
+        if(ipa.width&&def.width&&ipa.width+def.width+12<=content&&styles[SoundText].gap==styles[Definition].gap){
+            Line row;float top=styles[SoundText].gap,h=max(ipa.height,def.height);
+            float dy1=(h-ipa.height)/2,dy2=(h-def.height)/2;
+            row.add(move(ipa),0,top+dy1);row.add(move(def),12,top+dy2);body.push_back(move(row));
+        }else{block(ipa,body);block(def,body);}
+        block(measure(Context,uiFont,wide(contextLine(w,c))),body);
+    }
+    auto label=measure(Notice,uiFont,deckLabel()+L" · "+(w.sentence?(c.dictation?L"句子默写 · ":L"句子跟打 · "):L"")+
+        (preview||!engine.available()||engine.limit||!engine.isReview()?(w.sentence?L"新句":L"新词"):L"复习"));
     auto streak=measure(Streak,uiFont,engine.state.showStreak?
-        L"连续正确 "+num(preview?12:engine.state.streak)+L" 词":W());
+        L"连续正确 "+num(preview?12:engine.state.streak)+(w.sentence?L" 句":L" 词"):W());
     auto hint=measure(Notice,uiFont,notice==3?L"已收入两本":notice==1?L"已收入生词本":L"已收入错题本");
     auto reserve=measure(Notice,uiFont,L"已收入生词本").width;
     if(label.width+streak.width+reserve+36<=content){

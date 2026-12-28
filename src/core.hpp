@@ -17,12 +17,14 @@ using J=nlohmann::json;
 constexpr int chapterSize=20;
 struct Word {
     string name,uk,us,pos,meaning,phrase,example;
+    bool sentence=false;
+    string targetWord,targetMeaning;
     string phone(bool british)const {
         auto &p=british?uk:us;
         return p.empty()?(british?us:uk):p;
     }
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Word,name,uk,us,pos,meaning,phrase,example)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Word,name,uk,us,pos,meaning,phrase,example,sentence,targetWord,targetMeaning)
 struct Deck {
     string id,title;
     vector<Word> words;
@@ -33,6 +35,7 @@ inline char lower(char c){return c>='A'&&c<='Z'?c+32:c;}
 inline bool validChar(char c){
     return (lower(c)>='a'&&lower(c)<='z')||(c>='0'&&c<='9')||c==' '||c=='-'||c=='\''||c=='.';
 }
+inline bool sentenceChar(char c){return c>=32&&c<=126;}
 inline string clean(string v){
     for(char &c:v) if((unsigned char)c<32)c=' ';
     size_t a=v.find_first_not_of(' ');
@@ -68,7 +71,9 @@ inline Deck readDeck(const string&raw,string id,string title,bool preview=false)
         try{
             Word w;
             w.name=field(row,"name");
-            if(w.name.empty()||w.name.size()>96||!all_of(w.name.begin(),w.name.end(),validChar)||
+            w.sentence=row.value("sentence",false);
+            w.targetWord=field(row,"targetWord");w.targetMeaning=field(row,"targetMeaning");
+            if(w.name.empty()||w.name.size()>(w.sentence?180:96)||!all_of(w.name.begin(),w.name.end(),w.sentence?sentenceChar:validChar)||
                 none_of(w.name.begin(),w.name.end(),[](char c){return lower(c)>='a'&&lower(c)<='z';}))
                 throw invalid_argument("name");
             w.uk=phone(field(row,"ukphone")); w.us=phone(field(row,"usphone"));
@@ -169,7 +174,8 @@ inline string hint(const Word&w,const Preferences&c){
     return s;
 }
 inline string contextLine(const Word&w,const Preferences&c){
-    string s=c.mode==1?w.phrase:c.mode==2?w.example:"";
+    if(w.sentence)return "";
+    string s=c.mode==1?(w.phrase.empty()?w.example:w.phrase):c.mode==2?w.example:"";
     // In dictation, keep only the translated half to avoid leaking inflected answers.
     if(c.dictation){
         auto sep=s.find("｜");
@@ -229,9 +235,10 @@ struct State {
     Preferences prefs;
     map<string,Progress> books;
     map<string,Stats> days;
-    int schema=14,mode=0,drill=0,streak=0;
-    bool showStreak=true,resetOnError=false,unlimited=false,examplesOnly=false;
+    int schema=15,mode=0,drill=0,streak=0;
+    bool showStreak=true,resetOnError=false,unlimited=false,examplesOnly=false,sentenceMode=false;
     int freshRun=0;
+    array<int,2> modeStreak{0,0},modeFreshRun{0,0};
     map<string,int> counts;
     bool single=false;
     Keys bindings=defaults;
@@ -242,9 +249,9 @@ struct State {
     map<string,Memory> shared;
     map<string,string> titles;
     set<string> deleted;
-    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(State,prefs,books,days,schema,mode,drill,single,bindings,minutes,rules,notes,practice,shared,titles,deleted,streak,showStreak,counts,resetOnError,unlimited,examplesOnly,freshRun)
+    NLOHMANN_DEFINE_TYPE_INTRUSIVE_WITH_DEFAULT(State,prefs,books,days,schema,mode,drill,single,bindings,minutes,rules,notes,practice,shared,titles,deleted,streak,showStreak,counts,resetOnError,unlimited,examplesOnly,freshRun,sentenceMode,modeStreak,modeFreshRun)
     void validate(bool legacy){
-        prefs.validate();schema=14;freshRun=clamp(freshRun,0,5);streak=clamp(streak,0,1000000000);
+        prefs.validate();schema=15;freshRun=clamp(freshRun,0,5);streak=clamp(streak,0,1000000000);
         if(legacy){
             bindings[Activate]=chord(prefs.modifiers,prefs.key);
             int old=prefs.speakKey;
@@ -263,9 +270,43 @@ struct State {
         if(drill&&!notes[drill-1].count(practice[drill-1].noteKey))drill=0;
     }
 };
+// Older positions and word indices have no meaning in this corpus.
+inline State preferencesOnly(const J &j){
+    State s;auto p=j.at("prefs");
+    s.prefs=p.get<Preferences>();auto &c=s.prefs;
+    c.deck="demo";
+    if(!p.contains("styles")){
+        c.styles[MainText]={clamp(c.size,20,76),clamp(c.size/11,1,8),2,c.normal};
+        for(int i=SoundText;i<=Notice;++i)c.styles[i].ink=c.sub;
+        for(int i=SoundText;i<=Context;++i)c.styles[i].size=clamp(int(c.size*.39f+.5f),14,24)-(i==Context?2:0);
+        c.styles[Streak].ink=c.good;
+    }
+    s.showStreak=j.value("showStreak",true);s.resetOnError=j.value("resetOnError",false);
+    s.bindings=j.value("bindings",defaults);s.rules=j.value("rules",s.rules);
+    s.minutes=j.value("minutes",defaultDelays);
+    s.mode=j.value("mode",0);s.unlimited=j.value("unlimited",j.value("infinite",false));
+    s.validate(!j.contains("bindings"));return s;
+}
 struct Engine {
     State state;
     const Deck *deck=nullptr;
+    vector<Word> sentences;
+    const vector<Word>& items()const{return state.sentenceMode?sentences:deck->words;}
+    string progressKey()const{return state.prefs.deck+(state.sentenceMode?":sentences":"");}
+    static string memoryKey(const Word&w){return w.sentence?"sentence:"+folded(w.targetWord)+"|"+folded(w.name):folded(w.name);}
+    string dayKey(const string&date){return date+((state.drill?word().sentence:state.sentenceMode)?":sentences":"");}
+    Stats& stats(){return state.days[dayKey(day)];}
+    void buildSentences(){
+        sentences.clear();if(!deck||!state.sentenceMode)return;set<string> seen;
+        for(const auto&w:deck->words){
+            if(w.sentence){if(seen.insert(memoryKey(w)).second)sentences.push_back(w);continue;}
+            auto sep=w.example.find("｜");if(sep==string::npos)continue;
+            string en=clean(w.example.substr(0,sep)),zh=clean(w.example.substr(sep+string("｜").size()));
+            if(en.size()<5||en.size()>180||zh.empty()||en.find(' ')==string::npos||!all_of(en.begin(),en.end(),sentenceChar))continue;
+            Word sentence{en,w.uk,w.us,w.pos,zh,"",""};sentence.sentence=true;sentence.targetWord=w.name;sentence.targetMeaning=w.meaning;if(seen.insert(memoryKey(sentence)).second)sentences.push_back(move(sentence));
+        }
+    }
+    void setSentenceMode(bool on){if(state.sentenceMode==on)return;pause();state.drill=0;state.single=false;state.modeStreak[state.sentenceMode]=state.streak;state.modeFreshRun[state.sentenceMode]=state.freshRun;state.sentenceMode=on;state.freshRun=clamp(state.modeFreshRun[on],0,5);state.streak=max(0,state.modeStreak[on]);if(deck)select(*deck,true);}
     vector<int> order;
     uint64_t last=0;
     string lastDay,day;
@@ -274,21 +315,21 @@ struct Engine {
     // Only actual additions generate a signal. The window consumes it once.
     unsigned pendingBooks=0;
     unsigned consumeBooks(){unsigned bits=pendingBooks;pendingBooks=0;return bits;}
-    bool available() const{return deck||state.drill;}
+    bool available() const{return state.drill||(deck&&!items().empty());}
     void deselect(){
-        pause();cfg().deck.clear();deck=nullptr;order.clear();
+        pause();cfg().deck.clear();deck=nullptr;order.clear();sentences.clear();
         limit=!state.drill;stopped=false;
         if(state.drill)validateTyped();
     }
     Preferences& cfg(){return state.prefs;}
-    Progress& regular(){return state.books.at(cfg().deck);}
+    Progress& regular(){return state.books.at(progressKey());}
     Progress& p(){return state.drill?state.practice[state.drill-1]:regular();}
     Card& card(){return state.notes[state.drill-1].at(p().noteKey);}
-    const Word& word(){return state.drill?card().word:deck->words.at(p().current);}
+    const Word& word(){return state.drill?card().word:items().at(p().current);}
     void clockAt(int64_t ts,string date){now=ts;day=move(date);}
-    Memory& memory(){return state.shared[folded(word().name)];}
+    Memory& memory(){return state.shared[memoryKey(word())];}
     const Memory* lookup(int i)const{
-        auto it=state.shared.find(folded(deck->words.at(i).name));
+        auto it=state.shared.find(memoryKey(items().at(i)));
         return it==state.shared.end()?nullptr:&it->second;
     }
     bool isReview(){
@@ -307,8 +348,8 @@ struct Engine {
         for(size_t i=0;i<t.size();++i)if(!hit(word(),i,t[i])){t.clear();break;}
     }
     void orderForBook(){
-        auto &b=regular();int n=int(deck->words.size());
-        if(!n)throw invalid_argument("empty");
+        auto &b=regular();int n=int(items().size());
+        if(!n){order.clear();return;}
         if(b.chapter<0||b.chapter>(n+chapterSize-1)/chapterSize)b.chapter=0;
         bool section=b.chapter&&!state.unlimited;
         int start=section?(b.chapter-1)*chapterSize:0;
@@ -321,20 +362,21 @@ struct Engine {
         if(b.cursor<0||b.cursor>=count)b.cursor=0;
     }
     void validateTyped(){
-        auto &b=p();if(b.typed.size()>word().name.size()||!all_of(b.typed.begin(),b.typed.end(),validChar)||perfect(word(),b.typed))
+        auto &b=p();if(b.typed.size()>word().name.size()||!all_of(b.typed.begin(),b.typed.end(),word().sentence?sentenceChar:validChar)||perfect(word(),b.typed))
             b.typed.clear();
         normalizeTurn();
     }
     void select(const Deck&d,bool restore=false){
         pause();limit=stopped=false;
         if(!restore)state.drill=0;
-        deck=&d;cfg().deck=d.id;
-        auto [it,fresh]=state.books.try_emplace(d.id);auto&b=it->second;
+        deck=&d;cfg().deck=d.id;buildSentences();
+        auto [it,fresh]=state.books.try_emplace(progressKey());auto&b=it->second;
         if(fresh||!restore)b.shuffle=state.mode==2;
         orderForBook();
+        if(order.empty()){limit=!state.drill;if(state.drill)validateTyped();return;}
         // A scope change can exclude the partially typed word. Finish it once before
         // applying the new range, including when the app is restarted mid-turn.
-        bool inFlight=b.current>=0&&b.current<int(d.words.size())&&(!b.typed.empty()||b.missed);
+        bool inFlight=b.current>=0&&b.current<int(items().size())&&(!b.typed.empty()||b.missed);
         if(!eligible(b.current)&&!inFlight){
             b.current=order[b.cursor];b.typed.clear();b.revisiting=b.missed=b.pinned=false;
         }
@@ -343,13 +385,14 @@ struct Engine {
     }
     void pause(){last=0;}
     bool eligible(int i){
-        return i>=0&&i<int(deck->words.size())&&(state.unlimited||!regular().chapter||i/chapterSize+1==regular().chapter)
-            &&(!state.examplesOnly||deck->imported||!deck->words[i].example.empty());
+        return i>=0&&i<int(items().size())&&(state.unlimited||!regular().chapter||i/chapterSize+1==regular().chapter)
+            &&(state.sentenceMode||!state.examplesOnly||deck->imported||!items()[i].example.empty());
     }
     void changeScope(bool all,bool examples){
         state.unlimited=all;state.examplesOnly=examples;
         if(!deck)return;
         orderForBook();
+        if(order.empty()){limit=!state.drill;return;}
         auto &b=regular();
         if(!eligible(b.current)&&b.typed.empty()&&!b.missed)b.pinned=false;
         if(!state.drill){
@@ -360,12 +403,13 @@ struct Engine {
     static void clearTurn(Progress&b){b.typed.clear();b.missed=b.pinned=b.revisiting=b.early=false;}
     void restart(int chapter,bool shuffle,bool clear){
         state.drill=0;auto &b=regular();clearTurn(b);b.chapter=chapter;b.shuffle=shuffle;b.cursor=0;b.round=0;
-        if(clear){for(auto&w:deck->words)state.shared.erase(folded(w.name));state.freshRun=0;}
+        if(clear){for(auto&w:items())state.shared.erase(memoryKey(w));state.freshRun=0;}
         orderForBook();schedule();pause();
     }
     void schedule(int avoid=-1,bool allowEarly=false){
         limit=false;auto &b=regular();clearTurn(b);
-        bool canLearn=state.unlimited||state.days[day].fresh<cfg().goal;
+        if(order.empty()){limit=true;return;}
+        bool canLearn=state.unlimited||stats().fresh<cfg().goal;
         bool insert=allowEarly||state.freshRun>=5;
         int fresh=-1,due=-1,early=-1,again=-1;
         int64_t first=INT64_MAX,oldest=INT64_MAX;
@@ -401,7 +445,7 @@ struct Engine {
         b.current=order[b.cursor];b.pinned=false;limit=true;
     }
     bool requestEarly(){
-        if(!deck||state.drill||p().missed||!p().typed.empty())return false;
+        if(!deck||order.empty()||state.drill||p().missed||!p().typed.empty())return false;
         for(int i:order){
             auto m=lookup(i);
             if(eligible(i)&&m&&m->times){schedule(-1,true);return !limit;}
@@ -415,7 +459,7 @@ struct Engine {
         if(!state.drill){
             auto&b=p();
             if(b.typed.empty()&&!b.missed&&(!b.pinned||!eligible(b.current)||(!b.revisiting&&!b.early&&isReview())))schedule();
-            else if(b.typed.empty()&&!b.missed&&!isReview()&&!state.unlimited&&state.days[day].fresh>=cfg().goal)schedule();
+            else if(b.typed.empty()&&!b.missed&&!isReview()&&!state.unlimited&&stats().fresh>=cfg().goal)schedule();
             normalizeTurn();
         }
     }
@@ -449,7 +493,7 @@ struct Engine {
         state.notes[i].clear();state.practice[i]={};if(state.drill==i+1)leaveBook();
     }
     bool addCard(int kind,bool hand){
-        const string k=folded(word().name);
+        const string k=memoryKey(word());
         auto &list=state.notes[kind];
         if(list.count(k)){
             if(hand)list[k].manual=true;
@@ -463,10 +507,10 @@ struct Engine {
     void incorrect(){
         state.streak=0;
         auto &b=p();auto &m=memory();bool first=!b.missed;
-        if(first){b.missed=true;state.days[day].errors++;++m.badTurns;}
+        if(first){b.missed=true;stats().errors++;++m.badTurns;}
         ++m.failures;++m.attempts;m.correct=0;m.last=now;
         if(m.times){m.stage=1;m.due=now+60LL*state.minutes[0];}
-        string k=folded(word().name);
+        string k=memoryKey(word());
         for(int i:{0,1}){
             auto &list=state.notes[i];auto &rule=state.rules[i];
             auto it=list.find(k);
@@ -478,7 +522,7 @@ struct Engine {
         }
     }
     void success(){
-        auto &b=p();auto &m=memory();auto &stats=state.days[day];
+        auto &b=p();auto &m=memory();auto &stats=this->stats();
         bool unseen=!m.times,drill=state.drill>0;
         bool due=m.due>0&&m.due<=now&&!b.early;
         bool missed=b.missed;int old=b.current;
@@ -496,7 +540,7 @@ struct Engine {
         if(m.stage<1||m.stage>7)m.stage=1;
         if(unseen||missed||due)m.due=m.stage==7?0:now+60LL*state.minutes[m.stage-1];
         ++m.times;m.last=now;m.failures=0;
-        string k=folded(word().name);
+        string k=memoryKey(word());
         for(int i:{0,1}){
             if(drill&&state.drill!=i+1)continue;
             auto &list=state.notes[i];auto it=list.find(k);if(it==list.end())continue;
@@ -525,8 +569,8 @@ struct Engine {
         if(!available()||autoRepeat||stopped||limit)return false;
         day=date;auto &b=p();auto &w=word();
         if(c=='\b'){if(b.typed.empty())return false;}
-        else if(!validChar(c)||b.typed.size()>=w.name.size())return false;
-        auto &stats=state.days[date];
+        else if(!(w.sentence?sentenceChar(c):validChar(c))||b.typed.size()>=w.name.size())return false;
+        auto &stats=this->stats();
         if(last&&tick>last&&tick-last<=12000&&lastDay==date)stats.ms+=tick-last;
         last=tick;lastDay=date;b.pinned=true;
         if(c=='\b'){b.typed.pop_back();return false;}

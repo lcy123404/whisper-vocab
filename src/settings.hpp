@@ -10,6 +10,16 @@ bool fitting=false,voicesChecked=false;
 bool demoError=false;int styleZone=0;
 int page=0,hover=-1,selected=-1,pressed=-1;
 W bindingError;
+IStream *previewStream=nullptr;
+Bitmap *landscape=nullptr;
+void loadPreview(){
+    Asset a(210);
+    if(SUCCEEDED(CreateStreamOnHGlobal(nullptr,TRUE,&previewStream))){
+        previewStream->Write(a.ptr,a.length,nullptr);LARGE_INTEGER z{};previewStream->Seek(z,0,nullptr);
+        landscape=Bitmap::FromStream(previewStream);
+    }
+}
+void releasePreview(){delete landscape;if(previewStream)previewStream->Release();}
 void fitPanel(HMONITOR display=nullptr){
     if(fitting)return;
     fitting=true;
@@ -150,12 +160,20 @@ struct Settings:Paint{
         auto checkpoint=g.Save();
         GraphicsPath clip;roundPath(clip,254,75,678,170,13);g.SetClip(&clip);
         box(254,75,678,170,0,0x173A56);
+        if(landscape&&landscape->GetLastStatus()==Ok){
+            g.SetInterpolationMode(InterpolationModeHighQualityBilinear);
+            g.DrawImage(landscape,Rect(254,-6,678,268));
+        }
         box(254,75,678,170,0,0x0A1C30,50);
         dot(275,96,3.5,mint);text(L"实时预览",286,82,110,26,13);
         auto c=prefs;
-        Word w=demoDeck().words.front();
+        Word w{"maintain","meɪnˈteɪn","meɪnˈteɪn","v.","维持；维护","maintain equipment｜维护设备","We maintain the pumps.｜我们负责维护水泵。"};
         Bitmap measure(4,4);Graphics probe(&measure);
-        string typed=demoError?"lanx":"lant";
+        string typed=demoError?"maix":"main";
+        if(engine.state.sentenceMode){
+            w=Word{"Please verify the dimensions.","ˈverɪfaɪ","ˈverɪfaɪ","v.","请核实尺寸。","",""};
+            w.sentence=true;w.targetWord="verify";w.targetMeaning="核实；验证";typed=demoError?"Pleasx":"Please ";
+        }
         auto ly=layout(probe,w,typed,c,780,640,1,true);
         float ratio=min({1.f,140.f/ly.height,612.f/ly.width});
         // Composite only the lettering at the requested opacity, leaving the background intact.
@@ -217,7 +235,7 @@ struct Settings:Paint{
         text(L"设置",24,31,125,45,24,white,0,true);
         line(176,47,187,58,white,1.65f);line(187,47,176,58,white,1.65f);
         hit(165,36,34,34,closeSettings);
-        text(L"1.4",92,32,60,45,14,muted);
+        text(L"1.5",92,32,60,45,14,muted);
         for(int n=0;n<9;n++){
             int i=navOrder[n];float y=83+n*54;
             U c=i==page?mint:white;

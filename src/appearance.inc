@@ -42,7 +42,7 @@
         }else{
             text(styleZone==SoundText||styleZone==Definition?L"音标与释义上间距一致时，空间足够就会同行显示。":
                  styleZone==Notice?L"同时调整词库名、练习类型和收录提示。":
-                 styleZone==Streak?L"独立设置连击文字，不会改变正确字符的颜色。":L"短语和例句共用此样式，缺少内容时自动收起。",
+                 styleZone==Streak?L"独立设置连击文字，不会改变正确字符的颜色。":L"单词模式短语和例句共用此样式。句子翻译用中文释义样式。",
                  495,363,418,38,13.5,muted);
         }
         text(L"点击色块打开色板，点击色值输入 #RRGGBB。点击数值可直接输入。",274,408,544,36,13,muted);

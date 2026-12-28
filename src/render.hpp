@@ -70,7 +70,7 @@ struct Paint{
 bool moving=false,renderBusy=false;
 POINT offset;
 bool renderOverlay(){
-    if(!engine.available())return false;
+    if(!engine.available()||engine.limit)return false;
     if(renderBusy)return true;
     renderBusy=true;
     auto scr=currentScreen();
@@ -80,7 +80,7 @@ bool renderOverlay(){
     Bitmap blank(4,4);Graphics probe(&blank);
     if(shown!=&word){shown=&word;textPage=0;pageSince=GetTickCount64();}
     float extentH=sh/scale-12;
-    auto l=layout(probe,word,typed,prefs,min(780.f,sw/scale-20),extentH,toast.mask,false,textPage);
+    auto l=layout(probe,word,typed,prefs,min(word.sentence?1280.f:780.f,sw/scale-20),extentH,toast.mask,false,textPage);
     multipage=l.multipage;
     scale=min(scale,min((sw-4)/l.width,(sh-4)/l.height));
     int width=min(sw,int(ceil(l.width*scale))),height=min(sh,int(ceil(l.height*scale)));

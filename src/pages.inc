@@ -19,18 +19,21 @@
         if(s.unlimited)text(L"全部章节  ·  无限练习",682,106,224,47,14,mint,2);
         else dropdown(b.chapter?L"第 "+num(b.chapter)+L" 章":L"全部章节",707,113,204,chooseChapter);
         rule(153);text(L"学习顺序",274,154,136,47);
-        text(L"每学 5 个新词穿插 1 个旧词，到期优先。",410,154,294,47,13,muted);
+        text(s.sentenceMode?L"新句与旧句交替，到期优先。":L"每学 5 个新词穿插 1 个旧词，到期优先。",410,154,294,47,13,muted);
         W modes[]={L"智能",L"顺序",L"乱序",L"只复习生词本",L"只复习错题本"};
         dropdown(modes[s.drill?s.drill+2:s.mode],707,160,204,chooseMode);
-        rule(200);text(L"仅练有双语例句的词",274,201,213,47);
-        text(L"只筛选内置词库，预览仍显示完整词表。",486,201,379,47,13,muted);
+        rule(200);text(L"练习内容",274,201,136,47);
+        text(L"单词与完整句子独立记忆。",410,201,294,47,13,muted);
+        dropdown(s.sentenceMode?L"句子模式":L"单词模式",707,207,204,[]{
+            int n=choose({L"单词模式",L"句子模式"},int(engine.state.sentenceMode));
+            if(n>=0){tick();engine.setSentenceMode(n==1);apply();}
+        });
         auto change=[](bool all,bool ex){tick();engine.changeScope(all,ex);apply();};
-        toggleSwitch(872,213,s.examplesOnly,[change]{auto &s=engine.state;change(s.unlimited,!s.examplesOnly);});
         section(L"练习方式",257);card(291,184);
         text(L"输错处理",274,291,131,46,15,mint,0,true);
-        text(L"重打保留本词出错记录。",410,291,236,46,13,muted);
-        dropdown(s.resetOnError?L"输错后整词清空重打":L"退格纠错后继续",656,297,255,[]{
-            int n=choose({L"退格纠错后继续",L"输错后整词清空重打"},int(engine.state.resetOnError));
+        text(L"重打保留本次出错记录。",410,291,236,46,13,muted);
+        dropdown(s.resetOnError?L"输错后整项清空重打":L"退格纠错后继续",656,297,255,[]{
+            int n=choose({L"退格纠错后继续",L"输错后整项清空重打"},int(engine.state.resetOnError));
             if(n>=0){engine.setResetOnError(n==1);apply();}
         });
         rule(337);text(L"默写模式",274,337,130,46);text(L"隐藏英文，保留已开启的提示。",410,337,425,46,13,muted);
@@ -38,9 +41,9 @@
         rule(383);text(L"无限练习",274,383,130,46);
         text(L"覆盖整库，不受章节和每日目标限制。",410,383,444,46,13,muted);
         toggleSwitch(872,395,s.unlimited,[change]{auto &s=engine.state;change(!s.unlimited,s.examplesOnly);});
-        rule(429);text(L"每日新词目标",274,429,130,46);
+        rule(429);text(s.sentenceMode?L"每日新句目标":L"每日新词目标",274,429,130,46);
         text(s.unlimited?L"关闭无限练习后生效。":L"按本机日期统计，复习不占名额。",410,429,294,46,13,muted);
-        stepper(707,435,204,prefs.goal,1,9999,L" 词");
+        stepper(707,435,204,prefs.goal,1,9999,s.sentenceMode?L" 句":L" 词");
         hit(740,435,137,34,[]{
             W v=num(prefs.goal);
             if(!askText(L"每日新词目标",L"输入 1 至 9999 的整数。",v))return;
@@ -51,11 +54,11 @@
         });
         section(L"今日学习",490);
         btn(L"复习计划",822,486,110,[]{navigate(8);});
-        card(529,85);auto &t=s.days[engine.day];
-        counter(276,539,L"新词 / 目标",num(t.fresh)+L" / "+num(prefs.goal),true);
-        counter(450,539,L"完成 · 含复习",num(t.completed));counter(613,539,L"出错词次",num(t.errors));
+        card(529,85);auto &t=engine.stats();
+        counter(276,539,s.sentenceMode?L"新句 / 目标":L"新词 / 目标",num(t.fresh)+L" / "+num(prefs.goal),true);
+        counter(450,539,L"完成 · 含复习",num(t.completed));counter(613,539,L"出错次数",num(t.errors));
         counter(778,539,L"有效练习",num(t.ms/60000)+L" 分钟");
-        text(L"复习 "+num(t.reviewed)+L" 词次，其中到期无错完成 "+num(t.dueDone)+L" 次",255,617,460,37,13.5,muted);
+        text(L"复习 "+num(t.reviewed)+L" 次，其中到期无错完成 "+num(t.dueDone)+L" 次",255,617,460,37,13.5,muted);
         btn(L"重置本库进度",794,619,138,[]{
             if(confirm(L"重置本库进度及其词头的共享记忆？其他词库中的同名词也将变为新词。保留词本和日统计。")){
                 tick();engine.restart(engine.regular().chapter,engine.state.mode==2,true);apply();
@@ -64,6 +67,7 @@
     }
     void plan(){
         if(!engine.deck){emptyLibrary();return;}
+        if(engine.items().empty()){card(112,222);text(L"当前库没有可练习的双语句子",275,146,630,45,19,white,1,true);btn(L"切换单词 / 句子模式",480,245,215,[]{navigate(1);},true);return;}
         auto &s=engine.state;
         time_t ts=time(nullptr);tm next=*localtime(&ts);next.tm_hour=next.tm_min=next.tm_sec=0;next.tm_mday++;next.tm_isdst=-1;
         time_t midnight=mktime(&next);
@@ -82,10 +86,10 @@
         },true);
         section(L"当前范围   /   "+wide(engine.deck->title),78);
         card(116,94);counter(275,131,L"现在到期",num(ready),true);counter(442,131,L"今日待复习",num(later));
-        counter(611,131,L"已掌握",num(mastered));counter(779,131,L"今日新词 · 全部",num(s.days[engine.day].fresh));
-        section(L"当前词",232);card(269,136);
+        counter(611,131,L"已掌握",num(mastered));counter(779,131,L"今日新词 · 全部",num(engine.stats().fresh));
+        section(s.sentenceMode?L"当前句":L"当前词",232);card(269,136);
         auto &m=engine.memory();
-        W stage=!m.times?L"新词":m.stage==7?L"已掌握":L"第 "+num(m.stage)+L" / 6 阶段";
+        W stage=!m.times?(s.sentenceMode?L"新句":L"新词"):m.stage==7?L"已掌握":L"第 "+num(m.stage)+L" / 6 阶段";
         text(wide(engine.word().name),275,277,425,45,21,white,0,true);
         text(engine.limit?L"本轮已完成":stage,700,279,210,42,15,mint,2);
         rule(324);

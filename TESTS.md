@@ -1,13 +1,23 @@
-# 1.4.0-rc.1 测试记录
+# v1.5.0-rc.1 公开候选版验证
 
-- Linux 用 g++ -std=c++17 -Ithird_party tests/core.cpp -o build/check 编译并运行。断言覆盖六词示例、移除后空库、CSV 导入与 JSON 回读、中文搜索、首错重打、自动重复抑制、错题收录、半词恢复、连击、恢复示例和非法行。通过。
-- Linux 交叉编译执行 bash build.sh，产物为 Windows x86-64 GUI，PE 证书表为空。系统依赖在 NOTICE 中说明。
-- 隔离 Wine 虚拟桌面启动 Whisper.exe。单击托盘打开设置，按 Ctrl + Alt + 空格唤出，输入 lant，按 Esc 隐藏。移除唯一示例库并确认，看到空列表。打开文件选择器导入 examples/sample.csv，确认两词，命名后点开始学习。再次唤出输入 cl。退出后检查两库分别保留 lant 和 cl，进程退出码 0。README 中的图截自此次运行。
-- 未在真实 Windows 10 / 11 执行 PowerShell 脚本、SmartScreen、系统热键竞争、多屏 DPI、语音包和输入法兼容性测试。未进行线上发布或签名验证。
+本次基于 1.5 私人试用版的程序逻辑，恢复旧公开 Git 仓库的独立示例与数据隔离，未带入私用词表、来源映射或学习记录。公开候选版与旧版共用核心逻辑，但属于本次单独编译的新 EXE，不继承旧版的实际运行测试结论。
 
-## 文档审阅修订
+## 本轮实际完成
 
-- 本次直接复跑 Linux 核心测试：PASS demo, empty, import, search, retype, repeat, resume, streak, restore, invalid CSV。
-- 保留前一候选 Windows EXE 的原字节（SHA-256 b90c7a849988c32a47b42d7401149fd9f92b2c032da1eb32d8b40318756b6ea2），本次未重新编译或在 Wine/Windows 实机复测。
-- 两份 HTML 使用说明及 CSV 示例随包，验证 HTML 本地链接和图片完整性；赞助图片保留本人提供的原始文件字节。
-- 未公开 GitHub，未进行正式代码签名和 Windows 实机测试。
+- Linux 本机 C++17 核心回归：九组测试（见下方原始输出）。
+- 重新编译 Windows x64 PE GUI 可执行文件（MinGW-w64 GCC 14.2.0）。
+- 大词库测试使用 12,000 个独立构造的测试条目，仅模拟搜索/分页规模，不是公开词库，也没有随安装包附带这些合成词。
+- 通过包内两条 CSV 示例与六个内置样例确认单词、句子模式可建立数据、切换及继续学习。
+- Windows 实机、真实托盘/全局热键、SAPI 发音、DPI 与多显示器、输入法行为仍待验证。未签名，正式发布前应在真实 Windows 系统试用。
+
+## 测试输出
+
+PASS quoted CSV/BOM/TXT/TSV/Anki/Qwerty/invalid rows/templates
+PASS six original demo words and sentences, CSV import in both modes
+PASS full 1500 pages, bilingual search, preview purity, fallback/empty/recovery and standalone notes
+PASS 3 -> 0 -> correction 0 -> 1, pause/restart, skip, repeat, dedup and fixed notice lifetime
+PASS two correction policies, switch, auto-repeat, 5 / 3 thresholds, pause/restart, two books and removal
+PASS 5+1 interleave, due vs early, limits, whole deck, dates, shared keys, example filter, per-deck resume
+PASS isolated public profile preferences, validated hotkeys, RGB, 6-zone bounds and persistence
+PASS variable width, tracking, 96 letters, long auxiliary text through every page
+PASS sentence follow-along / punctuation / backspace / reset / mode switch / separate memory / persistence / notebook JSON / empty sentence bank

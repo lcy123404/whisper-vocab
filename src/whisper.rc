@@ -2,7 +2,6 @@
 #pragma code_page(65001)
 1 24 "src/manifest.xml"
 101 ICON "assets/whisper.ico"
-
 220 DIALOGEX 0,0,264,89
 STYLE DS_MODALFRAME | DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Whisper"
@@ -14,8 +13,8 @@ BEGIN
  PUSHBUTTON "取消",IDCANCEL,198,59,54,20
 END
 1 VERSIONINFO
-FILEVERSION 1,4,0,0
-PRODUCTVERSION 1,4,0,0
+FILEVERSION 1,5,0,0
+PRODUCTVERSION 1,5,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -25,8 +24,8 @@ BEGIN
   BEGIN
    VALUE "ProductName", "Whisper"
    VALUE "FileDescription", "Whisper · 桌面英语练习"
-   VALUE "FileVersion", "1.4.0.0"
-   VALUE "ProductVersion", "1.4-rc.1"
+   VALUE "FileVersion", "1.5.0.0"
+   VALUE "ProductVersion", "1.5.0-rc.1"
   END
  END
  BLOCK "VarFileInfo"

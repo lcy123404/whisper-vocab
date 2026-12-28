@@ -13,8 +13,8 @@ struct Preview{
     int total=0,duplicate=0,blank=0,invalid=0,noMeaning=0,noPos=0,noIPA=0;
     set<string> seen;
     void add(Word w){
-        if(!spellable(w.name)||w.pos.size()>40||w.meaning.size()>3000||w.example.size()>3000||w.phrase.size()>3000){++invalid;return;}
-        if(!seen.insert(folded(w.name)).second){++duplicate;return;}
+        if((w.sentence?(w.name.empty()||w.name.size()>180||!all_of(w.name.begin(),w.name.end(),sentenceChar)):!spellable(w.name))||w.pos.size()>40||w.meaning.size()>3000||w.example.size()>3000||w.phrase.size()>3000){++invalid;return;}
+        if(!seen.insert(Engine::memoryKey(w)).second){++duplicate;return;}
         noMeaning+=w.meaning.empty();noPos+=w.pos.empty();noIPA+=w.uk.empty()&&w.us.empty();
         words.push_back(move(w));
     }
@@ -88,7 +88,7 @@ inline string writeCSV(const vector<Word>&words){
 inline string writeJSON(const vector<Word>&words){
     J array=J::array();
     for(const auto&w:words)array.push_back({{"name",w.name},{"trans",J::array({w.meaning})},{"pos",w.pos},
-        {"ukphone",w.uk},{"usphone",w.us},{"phrase",w.phrase},{"example",w.example}});
+        {"ukphone",w.uk},{"usphone",w.us},{"phrase",w.phrase},{"example",w.example},{"sentence",w.sentence},{"targetWord",w.targetWord},{"targetMeaning",w.targetMeaning}});
     return array.dump(2);
 }
 inline vector<Word> loadPack(const string&raw){

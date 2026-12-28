@@ -17,7 +17,7 @@ void toggle(){
     if(active||opening||IsWindowVisible(lyrics)){hide();return;}
     if(!IsWindowEnabled(panel)){notify(L"请先结束设置窗口的当前操作。");return;}
     speech.stop();engine.pause();tick();engine.refresh();
-    if(!engine.available()){notify(L"词库列表为空。请从托盘进入词库管理，恢复、新建或导入词库。");return;}
+    if(!engine.available()){notify(engine.deck&&engine.state.sentenceMode?L"当前词库没有可练习的双语句子，请切回单词模式或导入带例句的词库。":L"词库列表为空。请从托盘进入词库管理，恢复、新建或导入词库。");return;}
     if(engine.limit){notify(engine.state.examplesOnly?L"当前范围暂无可练词。可切换章节、调整目标或关闭仅练有例句。":L"暂无待练习的词。可在复习计划中提前练习或调整每日目标。");return;}
     if(!renderOverlay()){notify(L"显示悬浮窗失败，请尝试在外观中重置位置。",true);return;}
     opening=true;
@@ -149,12 +149,17 @@ LRESULT CALLBACK hostProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             W title=globalId?L"练习    "+keyLabel(prefs.modifiers,prefs.key):L"快捷键冲突";
             AppendMenuW(menu,MF_STRING|MF_GRAYED,0,title.c_str());
             AppendMenuW(menu,MF_STRING,1,L"设置…");AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+            AppendMenuW(menu,MF_STRING|(engine.state.sentenceMode?MF_UNCHECKED:MF_CHECKED),3,L"单词模式");
+            AppendMenuW(menu,MF_STRING|(engine.state.sentenceMode?MF_CHECKED:MF_UNCHECKED),4,L"句子模式");
+            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
             AppendMenuW(menu,MF_STRING,2,L"退出 Whisper");
             SetForegroundWindow(h);
             int result=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,h,nullptr);DestroyMenu(menu);
             PostMessageW(h,WM_NULL,0,0);
             if(result==1)settings();
             if(result==2)PostMessageW(h,WM_CLOSE,0,0);
+            if(result==3||result==4){tick();engine.setSentenceMode(result==4);save();if(IsWindowVisible(panel))InvalidateRect(panel,nullptr,FALSE);
+                notify(result==4?L"已切换句子模式，按唤出快捷键开始。":L"已切换单词模式，按唤出快捷键开始。");}
         }
         return 0;
     }
@@ -172,9 +177,9 @@ int run(){
     if(!prefs.mute){speech.scan();voicesChecked=true;}
     taskbar=RegisterWindowMessageW(L"TaskbarCreated");
     host=makeWindow(L"WhisperPublicTray1",L"Whisper",hostProc,WS_EX_TOOLWINDOW,WS_POPUP);
-    lyrics=makeWindow(L"WhisperLyric1",L"Whisper · 练习",lyricProc,WS_EX_LAYERED|WS_EX_TOOLWINDOW,WS_POPUP);
+    lyrics=makeWindow(L"WhisperPublicLyric1",L"Whisper · 练习",lyricProc,WS_EX_LAYERED|WS_EX_TOOLWINDOW,WS_POPUP);
     SetWindowLongPtrW(lyrics,GWLP_HWNDPARENT,LONG_PTR(host));
-    panel=makeWindow(L"WhisperSettings1",L"Whisper 1.4 RC · 设置",panelProc,WS_EX_APPWINDOW,WS_POPUP|WS_SYSMENU|WS_MINIMIZEBOX);
+    panel=makeWindow(L"WhisperPublicSettings1",L"Whisper 1.5 RC · 设置",panelProc,WS_EX_APPWINDOW,WS_POPUP|WS_SYSMENU|WS_MINIMIZEBOX);
     tray.cbSize=sizeof tray;tray.uID=1;tray.hWnd=host;tray.uFlags=NIF_ICON|NIF_MESSAGE|NIF_TIP;
     tray.uCallbackMessage=trayMessage;tray.hIcon=LoadIconW(mod,MAKEINTRESOURCEW(101));
     lstrcpyW(tray.szTip,L"Whisper");
